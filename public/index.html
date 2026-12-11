@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>三国轮盘决斗 · 联机</title>
+<style>
+  :root{
+    --bg:#14161a; --card:#1e2229; --card2:#252a33; --line:#333a45;
+    --text:#e8ecf2; --dim:#8b95a5; --accent:#c8a04a;
+    --red:#d4574e; --green:#4eaf7a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:16px;line-height:1.5;
+    padding:12px 12px calc(96px + env(safe-area-inset-bottom));
+    min-height:100vh;
+  }
+  h1{font-size:20px;text-align:center;margin:8px 0 20px;letter-spacing:2px;color:var(--accent);}
+  .screen[hidden]{display:none;}
+
+  .field{margin:14px 0;}
+  .field label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px;}
+  input{
+    width:100%;padding:13px 14px;font-size:16px;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    color:var(--text);outline:none;
+  }
+  input:focus{border-color:var(--accent);}
+  button{
+    width:100%;padding:14px;font-size:16px;font-weight:600;
+    border:1px solid var(--line);border-radius:10px;
+    background:var(--card2);color:var(--text);
+    cursor:pointer;margin-top:10px;
+    transition:transform .08s ease,opacity .15s;
+  }
+  button:active{transform:scale(.98);}
+  button.primary{background:var(--accent);color:#1a1408;border-color:var(--accent);}
+  button.ghost{background:transparent;}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin:26px 0 12px;}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line);}
+  .hint{font-size:13px;color:var(--dim);text-align:center;margin-top:14px;}
+
+  .code{
+    font-size:44px;font-weight:800;letter-spacing:10px;text-align:center;
+    color:var(--accent);padding:18px 0;margin:14px 0;
+    background:var(--card);border-radius:12px;
+  }
+  .center{text-align:center;}
+
+  .topbar{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:14px;color:var(--dim);margin-bottom:10px;gap:8px;
+  }
+  .timer{
+    font-size:15px;font-weight:700;color:var(--text);
+    background:var(--card);border:1px solid var(--line);
+    padding:2px 10px;border-radius:999px;min-width:66px;text-align:center;font-variant-numeric:tabular-nums;
+  }
+  .timer.warn{color:#fff;background:var(--red);border-color:var(--red);}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .name{font-size:16px;font-weight:700;}
+  .small{font-size:13px;color:var(--dim);margin-top:6px;}
+  .buff{font-size:12px;font-weight:700;color:#1a1408;background:var(--accent);padding:2px 8px;border-radius:999px;}
+  .buff[hidden]{display:none;}
+  .hpbar{height:8px;background:#2c323c;border-radius:999px;overflow:hidden;margin-top:10px;}
+  .hpfill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#4eaf7a,#7fc79b);transition:width .25s ease;}
+  .hpfill.low{background:linear-gradient(90deg,#d4574e,#e08a5a);}
+  .me.turn{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;}
+  .bullets{display:flex;justify-content:space-around;text-align:center;}
+  .bullets b{display:block;font-size:22px;color:var(--accent);}
+
+  .items{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .item{
+    padding:9px 14px;font-size:14px;border-radius:8px;
+    background:var(--card2);border:1px solid var(--line);
+    color:var(--text);cursor:pointer;width:auto;margin:0;
+  }
+  .item:disabled{opacity:.35;}
+  .item .cnt{color:var(--dim);font-size:12px;margin-left:4px;}
+  .mini{
+    width:auto;padding:6px 12px;font-size:12px;font-weight:600;margin:0;
+    background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:999px;
+  }
+  .reveal{
+    margin-top:10px;padding:8px 10px;border-radius:8px;
+    background:rgba(200,160,74,.12);border:1px dashed rgba(200,160,74,.5);
+    font-size:13px;color:var(--accent);
+  }
+  .reveal[hidden]{display:none;}
+  .minirow{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+
+  .actionbar{
+    position:fixed;left:0;right:0;bottom:0;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(20,22,26,.97);
+    border-top:1px solid var(--line);
+    backdrop-filter:blur(8px);
+    z-index:5;
+  }
+  .actionbar button{margin-top:0;}
+
+  .panel{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+  .tabs{display:flex;border-bottom:1px solid var(--line);}
+  .tab{
+    flex:1;margin:0;padding:11px;border:0;border-radius:0;
+    background:transparent;color:var(--dim);font-size:14px;font-weight:600;
+  }
+  .tab.active{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent);}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:middle;}
+  .pane{padding:10px;}
+  .logbox{max-height:150px;overflow-y:auto;font-size:13px;color:#a9b2c1;line-height:1.7;}
+  .logbox div{padding:1px 0;}
+  .chatlist{height:150px;overflow-y:auto;font-size:14px;line-height:1.6;}
+  .chatitem{padding:3px 0;word-break:break-word;}
+  .chatname{color:var(--accent);font-weight:600;margin-right:6px;}
+  .chatsend{display:flex;gap:8px;margin-top:8px;}
+  .chatsend input{padding:10px 12px;font-size:15px;}
+  .chatsend button{width:auto;padding:10px 16px;margin:0;font-size:15px;white-space:nowrap;}
+
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  #overlay[hidden]{display:none;}
+  .modal{
+    width:100%;max-width:400px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;padding:20px;
+    max-height:84vh;overflow-y:auto;
+  }
+  .modal h3{margin:0 0 10px;font-size:18px;}
+  .modal h4{margin:18px 0 6px;font-size:15px;color:var(--accent);}
+  .modal h4:first-of-type{margin-top:12px;}
+  .modal p{margin:0 0 10px;font-size:14px;color:#c3cad6;line-height:1.65;}
+  .modal ul{margin:6px 0 10px;padding-left:20px;font-size:14px;color:#c3cad6;line-height:1.7;}
+  .modal li{margin-bottom:5px;}
+  .modal .rule-tip{font-size:13px;color:var(--dim);}
+  .modal b{color:var(--text);}
+  #toast{
+    position:fixed;left:50%;bottom:110px;transform:translateX(-50%);
+    background:rgba(40,45,54,.96);border:1px solid var(--line);
+    padding:10px 18px;border-radius:999px;font-size:14px;
+    max-width:82vw;text-align:center;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;
+  }
+  #toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- ================= 大厅 ================= -->
+<div id="lobby" class="screen">
+  <h1>三国轮盘决斗</h1>
+
+  <div class="field">
+    <label>你的昵称</label>
+    <input id="nameInput" maxlength="8" placeholder="最多 8 个字">
+  </div>
+
+  <button id="btnRules" class="ghost">游戏说明（先看规则）</button>
+  <button id="btnCreate" class="primary">创建房间</button>
+
+  <div class="divider">已经有房间码？</div>
+
+  <div class="field">
+    <label>4 位房间码</label>
+    <input id="codeInput" maxlength="4" placeholder="例如 K7M3" autocapitalize="characters">
+  </div>
+
+  <button id="btnJoin">加入房间</button>
+
+  <div class="hint" id="lobbyMsg"></div>
+</div>
+
+<!-- ================= 等待对手 ================= -->
+<div id="waiting" class="screen" hidden>
+  <h1>房间已创建</h1>
+  <p class="center" style="color:var(--dim);font-size:14px;margin:0;">把下面这个码发给朋友</p>
+  <div class="code" id="roomCodeBig">----</div>
+  <p class="center" style="color:var(--dim);font-size:13px;">让他在首页输入房间码，点「加入房间」</p>
+  <p class="center" style="margin-top:28px;" id="waitMsg">等待对手加入…</p>
+  <button id="btnCancelRoom" class="ghost" style="margin-top:24px;">取消并返回大厅</button>
+</div>
+
+<!-- ================= 对局 ================= -->
+<div id="game" class="screen" hidden>
+  <div class="topbar">
+    <span id="roundLabel">第1大局</span>
+    <span class="timer" id="timerLabel">--:--</span>
+    <span id="scoreLabel">我 0 : 0 对手</span>
+  </div>
+
+  <div class="card" id="oppCard">
+    <div class="row">
+      <span class="name" id="oppName">对手</span>
+      <span class="buff" id="oppBuff" hidden></span>
+    </div>
+    <div class="hpbar"><div class="hpfill" id="oppHpFill"></div></div>
+    <div class="row small">
+      <span id="oppHpText">4 / 5</span>
+      <span id="oppItemText">道具：4</span>
+    </div>
+    <div class="reveal" id="oppRevealed" hidden></div>
+  </div>
+
+  <div class="card bullets">
+    <div><b id="solidNum">0</b>实心</div>
+    <div><b id="hollowNum">0</b>空心</div>
+  </div>
+
+  <div class="card me" id="meCard">
+    <div class="row">
+      <span class="name" id="meName">我</span>
+      <span class="buff" id="meBuff" hidden></span>
+    </div>
+    <div class="hpbar"><div class="hpfill" id="meHpFill"></div></div>
+    <div class="row small">
+      <span id="meHpText">4 / 5</span>
+      <span id="meItemText">本回合道具 0/2</span>
+    </div>
+    <div class="items" id="itemList"></div>
+    <div class="minirow">
+      <button class="mini" id="btnCodex">图鉴</button>
+      <button class="mini" id="btnSurrender">投降</button>
+    </div>
+  </div>
+
+  <div class="actionbar">
+    <button id="btnShoot" class="primary">开枪</button>
+  </div>
+
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab active" id="tabLog">战况</button>
+      <button class="tab" id="tabChat">交流<span id="chatDot" class="dot" hidden></span></button>
+    </div>
+    <div class="pane" id="paneLog"><div class="logbox" id="log"></div></div>
+    <div class="pane" id="paneChat" hidden>
+      <div class="chatlist" id="chatList"></div>
+      <div class="chatsend">
+        <input id="chatInput" maxlength="80" placeholder="说点什么…">
+        <button id="btnSendChat" class="primary">发送</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 弹层 / 提示 ================= -->
+<div id="overlay" hidden>
+  <div class="modal" id="modal"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// 全局状态
+// ============================================================
+let ws = null;
+let mySeat = 0;
+let view = null;
+let roomCode = "";
+let pingTimer = null;
+let toastTimer = null;
+let deadline = 0;
+let countdownTimer = null;
+let currentTab = "log";
+let chatUnread = 0;
+let modalKey = "";
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function show(id) {
+  ["lobby", "waiting", "game"].forEach((s) => { $(s).hidden = s !== id; });
+}
+
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function modal(html) {
+  $("modal").innerHTML = html;
+  $("overlay").hidden = false;
+}
+
+function closeModal() {
+  $("overlay").hidden = true;
+  modalKey = "";
+}
+
+// ============================================================
+// 游戏说明
+// ============================================================
+const ITEM_CODEX_HTML = `
+  <ul>
+    <li><b>桃</b>：给一个人回 1 点血，可以给自己也可以给对手。满血或已倒下不能用。</li>
+    <li><b>酒</b>：攒一层酒气。之后打出实心弹，伤害 = 1 + 酒气层数。层数不公开，靠自己记。</li>
+    <li><b>画地为牢</b>：本回合开枪之后，回合仍然归你。取消开枪也保留回合。</li>
+    <li><b>管中窥豹</b>：偷看弹仓最上面那一发是实心还是空心，只有你自己能看到，不消耗子弹。单回合限 1 次。</li>
+    <li><b>釜底抽薪</b>：抽掉弹仓最上面那一发，并公开告诉大家抽到的是什么。不算开枪，回合不变。</li>
+    <li><b>攻心</b>：随机看穿对方一张道具，并一直显示给你，直到对方把它用掉或进入下一大局。同一回合可以连着用，已经看穿的那张不会重复出现。</li>
+    <li><b>无中生有</b>：立刻从牌堆摸 2 张牌给自己。整副牌堆里只有 1 张。</li>
+    <li><b>顺手牵羊</b>：随机拿走对方一张道具，变成自己的。如果之前用「攻心」看穿过对方的牌，可以指定拿走看过的那张。整副牌堆里只有 1 张。</li>
+  </ul>
+`;
+
+const RULES_HTML = `
+  <h3>三国轮盘决斗 · 规则</h3>
+  <p class="rule-tip">两个人、五个大局，比谁拿到的局分多。</p>
+
+  <h4>一、怎么算赢</h4>
+  <ul>
+    <li>一共打 <b>5 个大局</b>，每个大局先决出胜负，赢的人拿分。</li>
+    <li>五个大局全部打完，<b>总分高的人获胜</b>。</li>
+  </ul>
+
+  <h4>二、每个大局怎么开始</h4>
+  <ul>
+    <li>双方血量重置，子弹重新装填，道具重新发。</li>
+    <li>由房主（第一个进房间的人）先手。</li>
+    <li>子弹只有两种：<b>实心</b>（真弹，扣血）和 <b>空心</b>（空包弹，不扣血）。</li>
+    <li>界面中间会显示这一轮还剩几发实心、几发空心，但<b>不知道顺序</b>。</li>
+  </ul>
+
+  <h4>三、你的回合能做什么</h4>
+  <p>可以先用道具（有次数限制），再开枪。开枪有三个选择：</p>
+  <ul>
+    <li><b>朝对手开枪</b>：不管实心还是空心，打完回合就交给对方。</li>
+    <li><b>朝自己开枪</b>：打出空心的话，<b>回合还是你的</b>，可以继续行动；打出实心，扣自己血，回合交给对方。</li>
+    <li><b>取消开枪</b>：回合交给对方，而且对方这一枪<b>必须打出去</b>，不能取消。你攒的酒气会转给对方，成为对方的加成。</li>
+  </ul>
+
+  <h4>四、回合限时</h4>
+  <p>每次轮到你，有 <b>180 秒</b> 行动时间（每次操作后重新计时）。如果超时，视为取消开枪，回合自动交给对方。</p>
+
+  <h4>五、八个道具</h4>
+  <p class="rule-tip">对局中随时点右下角「图鉴」就能查，和下面一样。</p>
+  ${ITEM_CODEX_HTML}
+
+  <h4>道具是怎么发出来的</h4>
+  <p>双方共用一个牌堆，一共 23 张：<b>桃 4 张、酒 4 张、画地为牢 2 张、管中窥豹 4 张、釜底抽薪 4 张、攻心 3 张、无中生有 1 张、顺手牵羊 1 张</b>。</p>
+  <p>开局发牌、每轮补牌，都从这个堆里抽。堆抽空了会自动重洗一副新的，所以一直不用道具的话，手牌会越攒越多。</p>
+
+  <h4>六、五个大局的设置</h4>
+  <ul>
+    <li><b>第1局</b>：开局 1 血，场上 3~4 发子弹，<b>没有道具</b>。</li>
+    <li><b>第2局</b>：开局 2 血，3 实心 3 空心，开局各 2 个道具。</li>
+    <li><b>第3局</b>：开局 3 血，4 实心 4 空心，开局各 4 个道具。</li>
+    <li><b>第4局</b>：开局 4 血，4 实心 4 空心，开局各 4 个道具。</li>
+    <li><b>第5局</b>：开局 4 血，4 实心 4 空心，开局各 4 个道具。</li>
+  </ul>
+  <p class="rule-tip">从第 2 局开始，单回合最多用 2 个道具；子弹打光会自动装填，并从牌堆给双方各补 2 张。</p>
+
+  <h4>七、两个特殊事件</h4>
+  <ul>
+    <li><b>第4局 · 背水一战</b>：如果某个人前面一分都没拿到（0 分），他从这一局开始触发。效果：单回合可以用 <b>3 个道具</b>，每轮补 <b>3 个道具</b>，赢下这一局拿 <b>2 分</b>。</li>
+    <li><b>第5局 · 绝境反击</b>：比分落后的一方触发，效果和上面一样。</li>
+    <li>没触发的一方保持正常：单回合 2 个道具、每轮补 2 个、赢 1 分。</li>
+    <li>触发的人，名字旁边会亮出对应的标记。</li>
+  </ul>
+
+  <h4>八、投降</h4>
+  <ul>
+    <li><b>本局认输</b>：对方直接赢下当前这一大局，分照常算，然后进入下一局。</li>
+    <li><b>退出整场</b>：整场直接判负，对局结束。</li>
+    <li>投降随时能点，不用等到自己回合。</li>
+  </ul>
+
+  <h4>九、你能看到对方什么</h4>
+  <p>对方只有 <b>血量</b> 和 <b>道具数量</b>。他手上具体是什么道具、几层酒，你都看不到——除非用「攻心」看穿了几张。</p>
+`;
+
+$("btnRules").onclick = () => {
+  modal(RULES_HTML + `<button class="primary" id="rulesClose" style="margin-top:14px;">知道了</button>`);
+  $("rulesClose").onclick = closeModal;
+};
+
+// ============================================================
+// 连接
+// ============================================================
+function connect(onOpen) {
+  if (ws && ws.readyState === 1) { if (onOpen) onOpen(); return; }
+  if (ws && ws.readyState === 0) { ws.addEventListener("open", () => { if (onOpen) onOpen(); }, { once: true }); return; }
+
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host);
+
+  ws.onopen = () => {
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "ping" }));
+    }, 25000);
+    if (onOpen) onOpen();
+  };
+
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    handleMessage(msg);
+  };
+
+  ws.onclose = () => {
+    clearInterval(pingTimer);
+    if (roomCode) {
+      toast("连接已断开");
+      modal(`
+        <h3>连接已断开</h3>
+        <p>网络可能不稳定，刷新页面后重新进房即可。</p>
+        <button class="primary" onclick="location.reload()">刷新页面</button>
+      `);
+    }
+  };
+
+  ws.onerror = () => {};
+}
+
+function sendMsg(obj) {
+  if (!ws || ws.readyState !== 1) { toast("还没有连接到服务器"); return false; }
+  ws.send(JSON.stringify(obj));
+  return true;
+}
+
+// ============================================================
+// 消息处理
+// ============================================================
+function handleMessage(msg) {
+  if (msg.type === "joined") {
+    roomCode = msg.code;
+    mySeat = msg.seat;
+    closeModal();
+    if (msg.seat === 0) {
+      $("roomCodeBig").textContent = msg.code;
+      show("waiting");
+    }
+    return;
+  }
+
+  if (msg.type === "state") {
+    view = msg.view;
+    show("game");
+    deadline = Date.now() + (msg.view.turnRemainMs || 0);
+    startCountdown();
+    render();
+    return;
+  }
+
+  if (msg.type === "peek") {
+    modal(`
+      <h3>管中窥豹</h3>
+      <p>弹仓最上面那一发是：</p>
+      <p style="font-size:26px;color:var(--accent);text-align:center;margin:10px 0 18px;">${escapeHtml(msg.bullet)}</p>
+      <button class="primary" id="peekClose">知道了</button>
+    `);
+    $("peekClose").onclick = closeModal;
+    return;
+  }
+
+  if (msg.type === "reveal") {
+    toast("攻心成功：对方手上有一张「" + msg.item + "」");
+    return;
+  }
+
+  if (msg.type === "chatHistory") {
+    $("chatList").innerHTML = "";
+    (msg.list || []).forEach(appendChat);
+    return;
+  }
+
+  if (msg.type === "chat") {
+    appendChat(msg.chat);
+    return;
+  }
+
+  if (msg.type === "error") {
+    toast(msg.msg || "操作失败");
+    return;
+  }
+
+  if (msg.type === "peerLeft") {
+    toast("对手已离开房间");
+    return;
+  }
+
+  if (msg.type === "roomClosed") {
+    backToLobby("已回到大厅");
+    return;
+  }
+}
+
+// ============================================================
+// 倒计时
+// ============================================================
+function startCountdown() {
+  clearInterval(countdownTimer);
+  countdownTimer = setInterval(tickCountdown, 500);
+  tickCountdown();
+}
+
+function tickCountdown() {
+  const el = $("timerLabel");
+  if (!view || view.phase !== "playing" || !deadline) {
+    el.textContent = "--:--";
+    el.classList.remove("warn");
+    return;
+  }
+  const remain = Math.max(0, deadline - Date.now());
+  const totalSec = Math.ceil(remain / 1000);
+  const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  el.textContent = m + ":" + s;
+  el.classList.toggle("warn", totalSec <= 30);
+}
+
+// ============================================================
+// 聊天
+// ============================================================
+function appendChat(item) {
+  const list = $("chatList");
+  const div = document.createElement("div");
+  div.className = "chatitem";
+  div.innerHTML = `<span class="chatname">${escapeHtml(item.name)}</span><span>${escapeHtml(item.text)}</span>`;
+  list.appendChild(div);
+  list.scrollTop = list.scrollHeight;
+
+  if (currentTab !== "chat") {
+    chatUnread++;
+    $("chatDot").hidden = false;
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  $("paneLog").hidden = tab !== "log";
+  $("paneChat").hidden = tab !== "chat";
+  $("tabLog").classList.toggle("active", tab === "log");
+  $("tabChat").classList.toggle("active", tab === "chat");
+  if (tab === "chat") {
+    chatUnread = 0;
+    $("chatDot").hidden = true;
+    $("chatList").scrollTop = $("chatList").scrollHeight;
+  }
+}
+
+function sendChat() {
+  const input = $("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  sendMsg({ type: "chat", text });
+  input.value = "";
+}
+
+$("tabLog").onclick = () => switchTab("log");
+$("tabChat").onclick = () => switchTab("chat");
+$("btnSendChat").onclick = sendChat;
+$("chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); sendChat(); }
+});
+
+// ============================================================
+// 渲染
+// ============================================================
+function hpBar(elId, hp, maxHp) {
+  const el = $(elId);
+  const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+  el.style.width = pct + "%";
+  el.classList.toggle("low", hp <= Math.ceil(maxHp / 3));
+}
+
+function render() {
+  if (!view) return;
+
+  $("roundLabel").textContent = view.roundName;
+  $("scoreLabel").textContent = `我 ${view.score.me} : ${view.score.opp} ${view.opp.name}`;
+
+  // 对手：只有血量和道具数量
+  $("oppName").textContent = view.opp.name;
+  $("oppHpText").textContent = `${view.opp.hp} / ${view.opp.maxHp}`;
+  $("oppItemText").textContent = `道具：${view.opp.itemCount}`;
+  hpBar("oppHpFill", view.opp.hp, view.opp.maxHp);
+
+  const oppBuff = $("oppBuff");
+  if (view.buff && !view.buff.mine) {
+    oppBuff.textContent = view.buff.name;
+    oppBuff.hidden = false;
+  } else {
+    oppBuff.hidden = true;
+  }
+
+  // 攻心看穿到的对方道具
+  const revealedEl = $("oppRevealed");
+  const revealed = view.oppRevealed || [];
+  if (revealed.length > 0) {
+    const cnt = {};
+    revealed.forEach((n) => { cnt[n] = (cnt[n] || 0) + 1; });
+    revealedEl.textContent = "已识破：" + Object.keys(cnt)
+      .map((n) => (cnt[n] > 1 ? n + "×" + cnt[n] : n))
+      .join("、");
+    revealedEl.hidden = false;
+  } else {
+    revealedEl.hidden = true;
+  }
+
+  $("solidNum").textContent = view.bullet.solid;
+  $("hollowNum").textContent = view.bullet.hollow;
+
+  $("meName").textContent = `我（${view.me.name}）`;
+  $("meHpText").textContent = `${view.me.hp} / ${view.me.maxHp}`;
+  $("meItemText").textContent = `本回合道具 ${view.me.itemUsed}/${view.me.itemLimit}`;
+  hpBar("meHpFill", view.me.hp, view.me.maxHp);
+
+  const meBuff = $("meBuff");
+  if (view.buff && view.buff.mine) {
+    meBuff.textContent = view.buff.name;
+    meBuff.hidden = false;
+  } else {
+    meBuff.hidden = true;
+  }
+
+  $("meCard").classList.toggle("turn", view.myTurn);
+
+  // 道具按钮
+  const list = $("itemList");
+  list.innerHTML = "";
+  const counts = {};
+  view.me.items.forEach((it) => { counts[it] = (counts[it] || 0) + 1; });
+
+  const remain = Math.max(0, view.me.itemLimit - view.me.itemUsed);
+  Object.keys(counts).forEach((it) => {
+    const btn = document.createElement("button");
+    btn.className = "item";
+    btn.innerHTML = `${escapeHtml(it)}<span class="cnt">×${counts[it]}</span>`;
+    btn.disabled = !view.myTurn || remain <= 0;
+    btn.onclick = () => pickItem(it);
+    list.appendChild(btn);
+  });
+
+  if (view.me.items.length === 0) {
+    const span = document.createElement("div");
+    span.className = "small";
+    span.textContent = "暂无道具";
+    list.appendChild(span);
+  }
+
+  const btnShoot = $("btnShoot");
+  btnShoot.disabled = !view.myTurn;
+  btnShoot.textContent = view.myTurn ? "开枪" : "等待对手行动…";
+
+  // 日志
+  const logEl = $("log");
+  logEl.innerHTML = "";
+  view.log.forEach((line) => {
+    const d = document.createElement("div");
+    d.textContent = line;
+    logEl.appendChild(d);
+  });
+  logEl.scrollTop = logEl.scrollHeight;
+
+  // ---- 结算 ----
+  if (view.phase === "roundEnd" && view.roundResult) {
+    const key = "round-" + view.roundIdx + "-" + view.roundResult.winner;
+    if (modalKey !== key) {
+      modalKey = key;
+      const r = view.roundResult;
+      modal(`
+        <h3>${escapeHtml(r.winnerName)} 赢下 ${escapeHtml(view.roundName)}</h3>
+        <p>获得 ${r.gain} 分　·　当前比分 <b>${r.score[0]} : ${r.score[1]}</b></p>
+        <button class="primary" id="btnNext">进入下一大局</button>
+      `);
+      $("btnNext").onclick = () => {
+        closeModal();
+        sendMsg({ type: "action", action: { type: "nextRound" } });
+      };
+    }
+    return;
+  }
+
+  if (view.phase === "over") {
+    const key = "over";
+    if (modalKey !== key) {
+      modalKey = key;
+      let title;
+      if (view.surrenderBy === mySeat) {
+        title = "你已认输";
+      } else if (view.surrenderBy !== null && view.surrenderBy !== undefined) {
+        title = view.opp.name + " 认输，你赢了";
+      } else if (view.finalResult === "draw") {
+        title = "平局";
+      } else if (view.finalResult === mySeat) {
+        title = "你赢了";
+      } else {
+        title = "你输了";
+      }
+
+      const bySurrender = view.surrenderBy === 0 || view.surrenderBy === 1;
+      const scoreLine = bySurrender
+        ? "对局因认输结束　·　当前比分 " + view.score.me + " : " + view.score.opp
+        : "最终比分 <b>" + view.score.me + " : " + view.score.opp + "</b>";
+
+      modal(`
+        <h3>${title}</h3>
+        <p>${scoreLine}</p>
+        <button class="primary" id="btnBackLobby">返回大厅</button>
+        <p class="rule-tip" style="margin-top:12px;">任意一方点返回，双方都会回到大厅</p>
+      `);
+      $("btnBackLobby").onclick = () => {
+        sendMsg({ type: "leaveRoom" });
+        backToLobby("已回到大厅");
+      };
+    }
+    return;
+  }
+
+  if (modalKey && !$("overlay").hidden) closeModal();
+}
+
+// ============================================================
+// 交互
+// ============================================================
+function pickItem(itemName) {
+  if (itemName === "桃") {
+    modal(`
+      <h3>使用「桃」</h3>
+      <p>给谁回 1 点血？</p>
+      <button class="primary" id="peachSelf">给自己</button>
+      <button id="peachOpp" style="margin-top:10px;">给对手（${escapeHtml(view.opp.name)}）</button>
+      <button id="peachCancel" class="ghost" style="margin-top:10px;">取消</button>
+    `);
+    $("peachSelf").onclick = () => {
+      closeModal();
+      sendMsg({ type: "action", action: { type: "useItem", item: "桃", target: "self" } });
+    };
+    $("peachOpp").onclick = () => {
+      closeModal();
+      sendMsg({ type: "action", action: { type: "useItem", item: "桃", target: "opp" } });
+    };
+    $("peachCancel").onclick = closeModal;
+    return;
+  }
+
+  // 顺手牵羊：如果看穿过对方的牌，可以指定拿哪一张
+  if (itemName === "顺手牵羊") {
+    const seen = [...new Set(view.oppRevealed || [])];
+    if (seen.length === 0) {
+      sendMsg({ type: "action", action: { type: "useItem", item: "顺手牵羊" } });
+      return;
+    }
+
+    let html = `<h3>顺手牵羊</h3>
+      <p>对方手上有 ${view.opp.itemCount} 张牌，其中你已经看穿 ${seen.length} 种。拿哪一张？</p>
+      <button class="primary" id="stealRandom">随机拿一张（可能是没看穿的）</button>`;
+    seen.forEach((n, i) => {
+      html += `<button id="stealPick${i}" style="margin-top:10px;">拿已识破的「${escapeHtml(n)}」</button>`;
+    });
+    html += `<button class="ghost" id="stealCancel" style="margin-top:10px;">取消</button>`;
+    modal(html);
+
+    $("stealRandom").onclick = () => {
+      closeModal();
+      sendMsg({ type: "action", action: { type: "useItem", item: "顺手牵羊" } });
+    };
+    seen.forEach((n, i) => {
+      $("stealPick" + i).onclick = () => {
+        closeModal();
+        sendMsg({ type: "action", action: { type: "useItem", item: "顺手牵羊", targetItem: n } });
+      };
+    });
+    $("stealCancel").onclick = closeModal;
+    return;
+  }
+
+  sendMsg({ type: "action", action: { type: "useItem", item: itemName } });
+}
+
+$("btnShoot").onclick = () => {
+  if (!view || !view.myTurn) return;
+
+  const cancelBtn = view.canCancel
+    ? `<button id="shootCancel" style="margin-top:10px;">取消开枪（回合交给对方）</button>`
+    : `<p style="color:var(--red);font-size:13px;margin:8px 0 0;">这一枪必须打出去</p>`;
+
+  modal(`
+    <h3>开枪</h3>
+    <p>朝谁开？</p>
+    <button class="primary" id="shootSelf">朝自己</button>
+    <button id="shootOpp" style="margin-top:10px;">朝对手（${escapeHtml(view.opp.name)}）</button>
+    ${cancelBtn}
+    <button id="shootClose" class="ghost" style="margin-top:10px;">返回</button>
+  `);
+
+  $("shootSelf").onclick = () => {
+    closeModal();
+    sendMsg({ type: "action", action: { type: "shoot", target: "self" } });
+  };
+  $("shootOpp").onclick = () => {
+    closeModal();
+    sendMsg({ type: "action", action: { type: "shoot", target: "opp" } });
+  };
+  if ($("shootCancel")) {
+    $("shootCancel").onclick = () => {
+      closeModal();
+      sendMsg({ type: "action", action: { type: "shoot", target: "cancel" } });
+    };
+  }
+  $("shootClose").onclick = closeModal;
+};
+
+// ============================================================
+// 投降
+// ============================================================
+$("btnCodex").onclick = () => {
+  modal(`<h3>道具图鉴</h3>${ITEM_CODEX_HTML}
+    <p class="rule-tip">牌堆里每种道具的张数：桃 4、酒 4、画地为牢 2、管中窥豹 4、釜底抽薪 4、攻心 3、无中生有 1、顺手牵羊 1。</p>
+    <button class="primary" id="codexClose" style="margin-top:14px;">知道了</button>`);
+  $("codexClose").onclick = closeModal;
+};
+
+$("btnSurrender").onclick = () => {
+  if (!view || view.phase !== "playing") {
+    toast("现在不能投降");
+    return;
+  }
+  modal(`
+    <h3>投降</h3>
+    <p>「本局认输」：对方直接赢下这一大局，分照算，然后打下一局。</p>
+    <p>「退出整场」：整场判负，对局立刻结束。</p>
+    <button class="primary" id="surRound" style="margin-top:12px;">本局认输</button>
+    <button id="surMatch" style="margin-top:10px;">退出整场</button>
+    <button class="ghost" id="surCancel" style="margin-top:10px;">继续游戏</button>
+  `);
+
+  $("surRound").onclick = () => {
+    closeModal();
+    sendMsg({ type: "action", action: { type: "surrender", scope: "round" } });
+  };
+  $("surMatch").onclick = () => {
+    modal(`
+      <h3>确认退出整场？</h3>
+      <p>退出会直接判负，整场比分不再继续。</p>
+      <button class="primary" id="surMatchYes" style="margin-top:12px;">确认退出</button>
+      <button class="ghost" id="surMatchNo" style="margin-top:10px;">返回</button>
+    `);
+    $("surMatchYes").onclick = () => {
+      closeModal();
+      sendMsg({ type: "action", action: { type: "surrender", scope: "match" } });
+    };
+    $("surMatchNo").onclick = () => {
+      closeModal();
+      $("btnSurrender").onclick();
+    };
+  };
+  $("surCancel").onclick = closeModal;
+};
+
+// ============================================================
+// 返回大厅
+// ============================================================
+function backToLobby(tipText) {
+  clearInterval(countdownTimer);
+  deadline = 0;
+  view = null;
+  modalKey = "";
+  roomCode = "";
+  mySeat = 0;
+  closeModal();
+  $("chatList").innerHTML = "";
+  $("chatInput").value = "";
+  chatUnread = 0;
+  $("chatDot").hidden = true;
+  switchTab("log");
+  $("codeInput").value = "";
+  $("timerLabel").textContent = "--:--";
+  $("timerLabel").classList.remove("warn");
+  show("lobby");
+  if (tipText) toast(tipText);
+}
+
+$("btnCancelRoom").onclick = () => {
+  sendMsg({ type: "leaveRoom" });
+  backToLobby();
+};
+
+// ============================================================
+// 入口
+// ============================================================
+$("btnCreate").onclick = () => {
+  const name = $("nameInput").value.trim();
+  if (!name) return toast("先填个昵称");
+  connect(() => sendMsg({ type: "create", name }));
+};
+
+$("btnJoin").onclick = () => {
+  const name = $("nameInput").value.trim();
+  const code = $("codeInput").value.trim().toUpperCase();
+  if (!name) return toast("先填个昵称");
+  if (code.length !== 4) return toast("房间码是 4 位");
+  connect(() => sendMsg({ type: "join", name, code }));
+};
+
+connect();
+
+// 免费云端会在没人访问时休眠，房间里定时打个探针，避免打到一半被冻结
+setInterval(() => {
+  if (!roomCode) return;
+  fetch("/healthz", { cache: "no-store" }).catch(() => {});
+}, 5 * 60 * 1000);
+</script>
+</body>
+</html>

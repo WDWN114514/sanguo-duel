@@ -1,0 +1,11 @@
+# 依赖，云端会自己装
+node_modules/
+
+# 本地日志
+*.log
+srv-out.txt
+srv-err.txt
+
+# 系统垃圾
+.DS_Store
+Thumbs.db

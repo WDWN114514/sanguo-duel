@@ -1,0 +1,17 @@
+{
+  "name": "sanguo-duel-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "三国轮盘决斗 联机版",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-engine.js && node test-v3.js && node test-v4.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
